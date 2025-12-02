@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>AI Vocab Lab – Flashcards + SRS + Quiz + AI Drills</title>
+  <style>
+    body { font-family: sans-serif; max-width: 900px; margin: 20px auto; }
+    h1, h2 { text-align: center; }
+    .section { border: 1px  solid #ddd; padding: 16px; margin-bottom: 20px; border-radius: 8px; }
+    label { display: block; margin-top: 8px; }
+    input, textarea, select { width: 100%; padding: 6px; margin-top: 4px; box-sizing: border-box; }
+    button { padding: 8px 14px; margin: 4px; cursor: pointer; }
+    #cardBox { text-align: center; margin-top: 10px; }
+    #card { border: 1px solid #ccc; border-radius: 8px; padding: 30px; min-height: 80px; font-size: 20px; cursor: pointer; }
+    #answer { margin-top: 12px; font-size: 16px; color: #555; white-space: pre-line; }
+    #controls { margin-top: 10px; }
+    #noCards { color: #888; text-align: center; margin-top: 10px; }
+
+    #quizArea { margin-top: 10px; }
+    #quizQuestion { font-size: 20px; margin-bottom: 10px; }
+    .optionBtn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      margin: 6px 0;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      background: #f9f9f9;
+    }
+    .optionBtn.correct { background: #d4f7d4; border-color: #46a546; }
+    .optionBtn.wrong { background: #ffd6d6; border-color: #d9534f; }
+    #quizResult { margin-top: 10px; font-weight: bold; }
+    #quizProgress { margin-bottom: 6px; color: #555; }
+
+    #qrcode { margin-top: 10px; text-align: center; }
+    .row-flex { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .row-flex > * { flex:1 1 auto; }
+    .small-btn { padding:4px 8px; font-size: 12px; }
+
+    .drillQuestion { margin-bottom: 12px; }
+    .drillQuestion p { margin: 4px 0; }
+    .drillInput { width: 60%; max-width: 300px; }
+    #drillWordBank { font-style: italic; color:#555; margin-top:8px; }
+    #drillFeedback { margin-top: 12px; }
+    .correctText { color: green; }
+    .wrongText { color: #d9534f; }
+    .drillAnswerBlock { border-top:1px solid #eee; padding-top:8px; margin-top:8px; }
+    #drillStatus { margin-top:8px; color:#555; }
+    .note { font-size: 13px; color:#777; }
+  </style>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+
+<h1>AI Vocab Lab – Flashcards + SRS + Quiz + AI Drills</h1>
+
+<div class="section">
+  <h2>Chọn / Quản lý List từ vựng</h2>
+  <div class="row-flex">
+    <div>
+      <label>List hiện tại:
+        <select id="listSelect"></select>
+      </label>
+    </div>
+    <div style="flex:0 0 auto;">
+      <button id="addListBtn" class="small-btn">+ List mới</button>
+      <button id="renameListBtn" class="small-btn">Đổi tên</button>
+      <button id="deleteListBtn" class="small-btn">Xoá list</button>
+    </div>
+  </div>
+  <p id="listInfo" style="color:#555; margin-top:8px;"></p>
+</div>
+
+<div class="section">
+  <h2>Thêm từ mới vào list đang chọn</h2>
+  <p class="note">
+    Gợi ý:<br>
+    – Mặt trước: từ/cụm từ (ví dụ: <i>sustainable development</i>)<br>
+    – Pronunciation: /səˈsteɪ.nə.bəl/ hoặc cách đọc gần đúng tiếng Việt<br>
+    – Nghĩa: nghĩa chính của từ đó<br>
+    – Ghi chú: collocations, ngữ cảnh, lưu ý dùng từ…<br>
+    (Phần Drills AI sẽ tự sinh câu mới dựa trên danh sách từ này, bạn KHÔNG cần nhập câu ví dụ thủ công.)
+  </p>
+  <label>
+    Mặt trước (từ / cụm từ):
+    <input id="frontInput" placeholder="Ví dụ: sustainable" />
+  </label>
+  <label>
+    Pronunciation (tuỳ chọn):
+    <input id="pronInput" placeholder="Ví dụ: /səˈsteɪ.nə.bəl/ hoặc 'sờ-STAY-nờ-bồ'" />
+  </label>
+  <label>
+    Nghĩa (mặt sau – dùng cho flashcard & MCQ):
+    <textarea id="backInput" rows="2" placeholder="Ví dụ: bền vững; có thể duy trì lâu dài mà không gây hại môi trường."></textarea>
+  </label>
+  <label>
+    Ghi chú (dịch nghĩa chi tiết hơn, collocations, ngữ cảnh…):
+    <textarea id="notesInput" rows="2" placeholder="Ví dụ: Collocations: sustainable development, sustainable solutions; thường dùng trong chủ đề environment, economics…"></textarea>
+  </label>
+  <button id="addCardBtn">Thêm thẻ</button>
+  <p id="addMsg"></p>
+</div>
+
+<div class="section">
+  <h2>Chế độ học (Active Recall + Spaced Repetition)</h2>
+  <p>Nhấp vào thẻ để hiện/ẩn đáp án. Sau đó tự chấm mức độ nhớ.</p>
+  <div id="cardBox">
+    <div id="card">Chưa có thẻ nào đến hạn ôn trong list này.</div>
+    <div id="answer"></div>
+  </div>
+  <div id="controls">
+    <button id="againBtn">Quên 😵</button>
+    <button id="goodBtn">Ổn 🙂</button>
+    <button id="easyBtn">Rất dễ 😎</button>
+  </div>
+  <p id="noCards" style="display:none;">Không còn thẻ nào đến hạn ôn trong list này.</p>
+</div>
+
+<div class="section">
+  <h2>Chế độ trắc nghiệm (MCQs) theo list</h2>
+  <p>
+    Hệ thống sẽ hỏi: <strong>“Nghĩa của từ ... là gì?”</strong><br>
+    4 đáp án được lấy ngẫu nhiên từ các nghĩa trong <strong>cùng list hiện tại</strong>.
+  </p>
+  <div>
+    <label>Số câu hỏi trong bài kiểm tra:
+      <input id="quizCount" type="number" min="1" value="5" style="width:80px;" />
+    </label>
+    <button id="startQuizBtn">Bắt đầu bài kiểm tra</button>
+  </div>
+
+  <div id="quizArea" style="display:none;">
+    <p id="quizProgress"></p>
+    <div id="quizQuestion"></div>
+    <div id="quizOptions"></div>
+    <div id="quizResult"></div>
+    <button id="nextQuestionBtn" style="display:none;">Câu tiếp theo</button>
+  </div>
+</div>
+
+<div class="section">
+  <h2>Drills (Gap-filling) với AI</h2>
+  <p>
+    AI sẽ tự sinh các câu tiếng Anh mới (có chỗ trống) dựa trên danh sách từ vựng trong list hiện tại.<br>
+    Sau khi nộp bài, hệ thống hiển thị:<br>
+    – Câu đúng đầy đủ<br>
+    – Đáp án<br>
+    – Dịch câu sang tiếng Việt<br>
+    – Giải thích/ngữ cảnh sử dụng từ<br>
+  </p>
+  <p class="note">
+    Lưu ý: để Drills AI hoạt động, bạn cần deploy app này lên Vercel và cấu hình API backend
+    với OpenAI API key.
+  </p>
+  <div>
+    <label>Số câu trong bài Drills:
+      <input id="drillCount" type="number" min="1" value="5" style="width:80px;" />
+    </label>
+    <button id="startDrillBtn">Tạo bài Drills bằng AI</button>
+  </div>
+
+  <div id="drillArea" style="display:none;">
+    <p id="drillStatus"></p>
+    <div id="drillQuestions"></div>
+    <p id="drillWordBank"></p>
+    <button id="submitDrillBtn">Nộp bài</button>
+    <div id="drillFeedback"></div>
+  </div>
+</div>
+
+<div class="section">
+  <h2>QR code cho học sinh</h2>
+  <p>
+    Khi bạn upload file này lên Netlify / Vercel / hosting, bấm nút dưới để tạo QR dẫn tới trang web này.<br>
+    Học sinh quét QR → vào cùng trang, tự chọn đúng list để học/ôn/thi.
+  </p>
+  <button id="makeQrBtn">Tạo QR code dẫn tới trang này</button>
+  <div id="qrcode"></div>
+</div>
+
+<script>
+  const STORAGE_KEY = "ai_vocab_lab_multiList_v1";
+  const intervals = [1, 2, 4, 7, 15, 30];
+
+  function loadData() {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      try { return JSON.parse(raw); } catch (e) {}
+    }
+    const firstList = { id: "list-" + Date.now(), name: "List 1" };
+    return { lists: [firstList], cards: [] };
+  }
+
+  function saveData() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+
+  let data = loadData();
+  let currentListId = data.lists[0]?.id || null;
+
+  function getCurrentList() {
+    return data.lists.find(l => l.id === currentListId) || null;
+  }
+
+  function getCardsOfCurrentList() {
+    return data.cards.filter(c => c.listId === currentListId);
+  }
+
+  function createCard(front, pron, back, notes) {
+    const now = Date.now();
+    return {
+      id: "card-" + now + "-" + Math.random().toString(16).slice(2),
+      listId: currentListId,
+      front,
+      pron: pron || "",
+      back,
+      notes: notes || "",
+      level: 0,
+      due: now
+    };
+  }
+
+  function scheduleNext(card, grade) {
+    if (grade === "again") {
+      card.level = 0;
+    } else if (grade === "good") {
+      card.level = Math.min(card.level + 1, intervals.length - 1);
+    } else if (grade === "easy") {
+      card.level = Math.min(card.level + 2, intervals.length - 1);
+    }
+    const days = intervals[card.level];
+    const msPerDay = 24 * 60 * 60 * 1000;
+    card.due = Date.now() + days * msPerDay;
+  }
+
+  function getDueCardsOfCurrentList() {
+    const now = Date.now();
+    return getCardsOfCurrentList().filter(c => c.due <= now);
+  }
+
+  function shuffle(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+  }
+
+  const listSelect = document.getElementById("listSelect");
+  const listInfo = document.getElementById("listInfo");
+  const addListBtn = document.getElementById("addListBtn");
+  const renameListBtn = document.getElementById("renameListBtn");
+  const deleteListBtn = document.getElementById("deleteListBtn");
+
+  function renderListOptions() {
+    listSelect.innerHTML = "";
+    data.lists.forEach(l => {
+      const opt = document.createElement("option");
+      opt.value = l.id;
+      opt.textContent = l.name;
+      if (l.id === currentListId) opt.selected = true;
+      listSelect.appendChild(opt);
+    });
+    const list = getCurrentList();
+    if (list) {
+      const count = getCardsOfCurrentList().length;
+      listInfo.textContent = `List hiện tại: "${list.name}" – ${count} từ.`;
+    } else {
+      listInfo.textContent = "Chưa có list nào. Hãy tạo list mới.";
+    }
+  }
+
+  listSelect.addEventListener("change", () => {
+    currentListId = listSelect.value;
+    saveData();
+    renderListOptions();
+    resetStudy();
+    resetQuiz();
+    resetDrills();
+  });
+
+  addListBtn.addEventListener("click", () => {
+    const name = prompt("Tên list mới (ví dụ: Unit 1, Unit 2...):", "List mới");
+    if (!name) return;
+    const newList = { id: "list-" + Date.now() + "-" + Math.random().toString(16).slice(2), name: name.trim() };
+    data.lists.push(newList);
+    currentListId = newList.id;
+    saveData();
+    renderListOptions();
+    resetStudy();
+    resetQuiz();
+    resetDrills();
+  });
+
+  renameListBtn.addEventListener("click", () => {
+    const list = getCurrentList();
+    if (!list) return;
+    const name = prompt("Đổi tên list:", list.name);
+    if (!name) return;
+    list.name = name.trim();
+    saveData();
+    renderListOptions();
+  });
+
+  deleteListBtn.addEventListener("click", () => {
+    const list = getCurrentList();
+    if (!list) return;
+    if (!confirm(`Xoá list "${list.name}" và toàn bộ từ trong list này?`)) return;
+    data.cards = data.cards.filter(c => c.listId !== list.id);
+    data.lists = data.lists.filter(l => l.id !== list.id);
+    if (data.lists.length === 0) {
+      const firstList = { id: "list-" + Date.now(), name: "List 1" };
+      data.lists.push(firstList);
+      currentListId = firstList.id;
+    } else {
+      currentListId = data.lists[0].id;
+    }
+    saveData();
+    renderListOptions();
+    resetStudy();
+    resetQuiz();
+    resetDrills();
+  });
+
+  const cardEl = document.getElementById("card");
+  const answerEl = document.getElementById("answer");
+  const noCardsEl = document.getElementById("noCards");
+  let currentCard = null;
+  let showingAnswer = false;
+
+  function renderAnswer(card) {
+    if (!card) {
+      answerEl.textContent = "";
+      return;
+    }
+    let text = "";
+    if (card.pron && card.pron.trim() !== "") {
+      text += "Pronunciation: " + card.pron + "\n";
+    }
+    if (card.back && card.back.trim() !== "") {
+      text += "Nghĩa: " + card.back + "\n";
+    }
+    if (card.notes && card.notes.trim() !== "") {
+      text += "Ghi chú: " + card.notes;
+    }
+    answerEl.textContent = text.trim();
+  }
+
+  function pickNextCard() {
+    const due = getDueCardsOfCurrentList();
+    if (!getCurrentList()) {
+      cardEl.textContent = "Chưa có list nào. Hãy tạo list trước.";
+      answerEl.textContent = "";
+      noCardsEl.style.display = "block";
+      return;
+    }
+    if (due.length === 0) {
+      currentCard = null;
+      cardEl.textContent = "Chưa có thẻ nào đến hạn ôn trong list này.";
+      answerEl.textContent = "";
+      noCardsEl.style.display = "block";
+      return;
+    }
+    currentCard = due[0];
+    showingAnswer = false;
+    cardEl.textContent = currentCard.front;
+    answerEl.textContent = "";
+    noCardsEl.style.display = "none";
+  }
+
+  function resetStudy() {
+    currentCard = null;
+    showingAnswer = false;
+    pickNextCard();
+  }
+
+  cardEl.addEventListener("click", () => {
+    if (!currentCard) return;
+    showingAnswer = !showingAnswer;
+    if (showingAnswer) renderAnswer(currentCard);
+    else answerEl.textContent = "";
+  });
+
+  function gradeCard(type) {
+    if (!currentCard) return;
+    scheduleNext(currentCard, type);
+    saveData();
+    pickNextCard();
+  }
+
+  document.getElementById("againBtn").addEventListener("click", () => gradeCard("again"));
+  document.getElementById("goodBtn").addEventListener("click", () => gradeCard("good"));
+  document.getElementById("easyBtn").addEventListener("click", () => gradeCard("easy"));
+
+  const frontInput = document.getElementById("frontInput");
+  const pronInput = document.getElementById("pronInput");
+  const backInput = document.getElementById("backInput");
+  const notesInput = document.getElementById("notesInput");
+  const addMsg = document.getElementById("addMsg");
+
+  document.getElementById("addCardBtn").addEventListener("click", () => {
+    if (!getCurrentList()) {
+      addMsg.textContent = "Chưa có list nào. Hãy tạo list trước.";
+      addMsg.style.color = "red";
+      return;
+    }
+    const front = frontInput.value.trim();
+    const pron = pronInput.value.trim();
+    const back = backInput.value.trim();
+    const notes = notesInput.value.trim();
+
+    if (!front || !back) {
+      addMsg.textContent = "Ít nhất cần có Mặt trước (từ) và Nghĩa.";
+      addMsg.style.color = "red";
+      return;
+    }
+
+    const newCard = createCard(front, pron, back, notes);
+    data.cards.push(newCard);
+    saveData();
+
+    frontInput.value = "";
+    pronInput.value = "";
+    backInput.value = "";
+    notesInput.value = "";
+    addMsg.textContent = "Đã thêm thẻ mới vào list hiện tại!";
+    addMsg.style.color = "green";
+
+    renderListOptions();
+    pickNextCard();
+  });
+
+  const startQuizBtn = document.getElementById("startQuizBtn");
+  const quizArea = document.getElementById("quizArea");
+  const quizQuestionEl = document.getElementById("quizQuestion");
+  const quizOptionsEl = document.getElementById("quizOptions");
+  const quizResultEl = document.getElementById("quizResult");
+  const quizProgressEl = document.getElementById("quizProgress");
+  const nextQuestionBtn = document.getElementById("nextQuestionBtn");
+  const quizCountInput = document.getElementById("quizCount");
+
+  let quizCards = [];
+  let quizIndex = 0;
+  let quizScore = 0;
+  let quizAnswered = false;
+
+  function resetQuiz() {
+    quizArea.style.display = "none";
+    quizResultEl.textContent = "";
+    quizOptionsEl.innerHTML = "";
+    quizProgressEl.textContent = "";
+    nextQuestionBtn.style.display = "none";
+  }
+
+  function startQuiz() {
+    const list = getCurrentList();
+    if (!list) {
+      alert("Chưa có list nào. Hãy tạo list trước.");
+      return;
+    }
+    const listCards = getCardsOfCurrentList().filter(c => c.back && c.back.trim() !== "");
+    if (listCards.length < 2) {
+      alert("Cần ít nhất 2 thẻ có Nghĩa để tạo bài trắc nghiệm.");
+      return;
+    }
+    const n = Math.max(1, Math.min(parseInt(quizCountInput.value || "1", 10), listCards.length));
+    quizCards = shuffle([...listCards]).slice(0, n);
+    quizIndex = 0;
+    quizScore = 0;
+    quizArea.style.display = "block";
+    quizResultEl.textContent = "";
+    nextQuestionBtn.style.display = "none";
+    showQuizQuestion();
+  }
+
+  function showQuizQuestion() {
+    quizAnswered = false;
+    const card = quizCards[quizIndex];
+    quizProgressEl.textContent = `Câu ${quizIndex + 1} / ${quizCards.length} – List: ${getCurrentList()?.name || ""}`;
+    quizQuestionEl.textContent = `Nghĩa của từ: "${card.front}" là gì?`;
+
+    const listCards = getCardsOfCurrentList().filter(c => c.back && c.back.trim() !== "");
+    const others = listCards.filter(c => c.id !== card.id);
+    shuffle(others);
+    const wrongs = others.slice(0, Math.min(3, others.length)).map(c => c.back);
+
+    const options = shuffle([card.back, ...wrongs]);
+    quizOptionsEl.innerHTML = "";
+    options.forEach(opt => {
+      const btn = document.createElement("button");
+      btn.textContent = opt;
+      btn.className = "optionBtn";
+      btn.addEventListener("click", () => handleQuizAnswer(btn, opt === card.back));
+      quizOptionsEl.appendChild(btn);
+    });
+  }
+
+  function handleQuizAnswer(btn, isCorrect) {
+    if (quizAnswered) return;
+    quizAnswered = true;
+
+    const optionButtons = quizOptionsEl.querySelectorAll(".optionBtn");
+    optionButtons.forEach(b => b.disabled = true);
+
+    if (isCorrect) {
+      btn.classList.add("correct");
+      quizScore++;
+      quizResultEl.textContent = "Chính xác! ✅";
+      quizResultEl.style.color = "green";
+    } else {
+      btn.classList.add("wrong");
+      optionButtons.forEach(b => {
+        if (b.textContent === quizCards[quizIndex].back) {
+          b.classList.add("correct");
+        }
+      });
+      quizResultEl.textContent = "Sai rồi 😢";
+      quizResultEl.style.color = "red";
+    }
+
+    if (quizIndex < quizCards.length - 1) {
+      nextQuestionBtn.textContent = "Câu tiếp theo";
+      nextQuestionBtn.style.display = "inline-block";
+    } else {
+      nextQuestionBtn.textContent = "Kết thúc bài";
+      nextQuestionBtn.style.display = "inline-block";
+    }
+  }
+
+  nextQuestionBtn.addEventListener("click", () => {
+    if (quizIndex < quizCards.length - 1) {
+      quizIndex++;
+      quizResultEl.textContent = "";
+      nextQuestionBtn.style.display = "none";
+      showQuizQuestion();
+    } else {
+      quizArea.style.display = "none";
+      alert(`Hoàn thành! Điểm của bạn: ${quizScore}/${quizCards.length}`);
+    }
+  });
+
+  startQuizBtn.addEventListener("click", startQuiz);
+
+  const startDrillBtn = document.getElementById("startDrillBtn");
+  const drillArea = document.getElementById("drillArea");
+  const drillQuestionsEl = document.getElementById("drillQuestions");
+  const drillWordBankEl = document.getElementById("drillWordBank");
+  const drillFeedbackEl = document.getElementById("drillFeedback");
+  const drillCountInput = document.getElementById("drillCount");
+  const drillStatusEl = document.getElementById("drillStatus");
+  const submitDrillBtn = document.getElementById("submitDrillBtn");
+
+  let aiDrills = [];
+
+  function resetDrills() {
+    drillArea.style.display = "none";
+    drillQuestionsEl.innerHTML = "";
+    drillWordBankEl.textContent = "";
+    drillFeedbackEl.innerHTML = "";
+    drillStatusEl.textContent = "";
+    aiDrills = [];
+  }
+
+  function normalizeAnswer(str) {
+    return (str || "").trim().toLowerCase();
+  }
+
+  function fillSentence(sentenceWithBlank, word) {
+    if (!sentenceWithBlank) return word;
+    if (sentenceWithBlank.includes("___")) {
+      return sentenceWithBlank.replace("___", word);
+    }
+    return sentenceWithBlank + " (" + word + ")";
+  }
+
+  async function startDrills() {
+    const list = getCurrentList();
+    if (!list) {
+      alert("Chưa có list nào. Hãy tạo list trước.");
+      return;
+    }
+    const listCards = getCardsOfCurrentList();
+    if (listCards.length < 1) {
+      alert("Cần ít nhất 1 từ trong list để tạo Drills bằng AI.");
+      return;
+    }
+    const words = listCards.map(c => c.front);
+    const n = Math.max(1, Math.min(parseInt(drillCountInput.value || "1", 10), 20));
+
+    drillArea.style.display = "block";
+    drillQuestionsEl.innerHTML = "";
+    drillFeedbackEl.innerHTML = "";
+    drillWordBankEl.textContent = "";
+    aiDrills = [];
+    drillStatusEl.textContent = "Đang gọi AI tạo câu hỏi... Vui lòng chờ...";
+
+    try {
+      const resp = await fetch("/api/generate-drills", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ words, count: n })
+      });
+
+      if (!resp.ok) {
+        const text = await resp.text();
+        throw new Error("Lỗi từ server: " + text);
+      }
+
+      const dataResp = await resp.json();
+      if (!Array.isArray(dataResp) || dataResp.length === 0) {
+        throw new Error("Dữ liệu trả về không hợp lệ. Hãy kiểm tra lại API backend.");
+      }
+
+      aiDrills = dataResp;
+      renderDrillQuestions();
+    } catch (err) {
+      console.error(err);
+      drillStatusEl.textContent = "Không tạo được bài Drills từ AI. Kiểm tra lại backend hoặc API key.";
+    }
+  }
+
+  function renderDrillQuestions() {
+    drillQuestionsEl.innerHTML = "";
+    drillFeedbackEl.innerHTML = "";
+    drillStatusEl.textContent = "";
+    const wordBank = aiDrills.map(q => q.answer);
+    drillWordBankEl.textContent = "Từ gợi ý (word bank): " + wordBank.join(" · ");
+
+    aiDrills.forEach((q, idx) => {
+      const div = document.createElement("div");
+      div.className = "drillQuestion";
+      const p = document.createElement("p");
+      p.textContent = `Câu ${idx + 1}: ${q.sentence_with_blank}`;
+      const input = document.createElement("input");
+      input.type = "text";
+      input.className = "drillInput";
+      input.setAttribute("data-index", idx.toString());
+      input.placeholder = "Điền từ thích hợp...";
+      div.appendChild(p);
+      div.appendChild(input);
+      drillQuestionsEl.appendChild(div);
+    });
+  }
+
+  function submitDrills() {
+    if (!aiDrills || aiDrills.length === 0) return;
+    const inputs = drillQuestionsEl.querySelectorAll("input.drillInput");
+    let correctCount = 0;
+    const results = [];
+
+    inputs.forEach(input => {
+      const idx = parseInt(input.getAttribute("data-index") || "0", 10);
+      const q = aiDrills[idx];
+      const userAns = input.value;
+      const isCorrect = normalizeAnswer(userAns) === normalizeAnswer(q.answer);
+      if (isCorrect) correctCount++;
+      results.push({ q, userAns, isCorrect });
+    });
+
+    drillFeedbackEl.innerHTML = "";
+    const summary = document.createElement("p");
+    summary.innerHTML = `<strong>Kết quả:</strong> ${correctCount} / ${aiDrills.length} câu đúng.`;
+    drillFeedbackEl.appendChild(summary);
+
+    results.forEach((r, idx) => {
+      const block = document.createElement("div");
+      block.className = "drillAnswerBlock";
+      const title = document.createElement("p");
+      title.innerHTML = `<strong>Câu ${idx + 1}</strong>`;
+      const sentence = document.createElement("p");
+      sentence.textContent = "Câu đầy đủ: " + fillSentence(r.q.sentence_with_blank, r.q.answer);
+      const yourAns = document.createElement("p");
+      yourAns.innerHTML =
+        "Bạn trả lời: " +
+        (r.userAns ? `"${r.userAns}"` : "<i>(bỏ trống)</i>") +
+        (r.isCorrect ? ' <span class="correctText">✅ Đúng</span>' : ' <span class="wrongText">❌ Sai</span>');
+
+      const vi = document.createElement("p");
+      if (r.q.vietnamese_translation) {
+        vi.textContent = "Dịch nghĩa: " + r.q.vietnamese_translation;
+      }
+      const expl = document.createElement("p");
+      if (r.q.explanation) {
+        expl.textContent = "Giải thích / ngữ cảnh: " + r.q.explanation;
+      }
+
+      block.appendChild(title);
+      block.appendChild(sentence);
+      block.appendChild(yourAns);
+      if (r.q.vietnamese_translation) block.appendChild(vi);
+      if (r.q.explanation) block.appendChild(expl);
+      drillFeedbackEl.appendChild(block);
+    });
+  }
+
+  startDrillBtn.addEventListener("click", startDrills);
+  submitDrillBtn.addEventListener("click", submitDrills);
+
+  document.getElementById("makeQrBtn").addEventListener("click", () => {
+    const container = document.getElementById("qrcode");
+    container.innerHTML = "";
+    const url = window.location.href;
+    new QRCode(container, {
+      text: url,
+      width: 200,
+      height: 200
+    });
+  });
+
+  renderListOptions();
+  resetStudy();
+  resetQuiz();
+  resetDrills();
+</script>
+
+</body>
+</html>
